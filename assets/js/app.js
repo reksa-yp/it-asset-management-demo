@@ -20,6 +20,7 @@
 
   let db;
   function loadDb() {
+    if (window.DEMO_LATIHAN) return clone(window.DEMO_SEED);
     const raw = store.get(DB_KEY);
     if (raw) {
       try {
@@ -31,14 +32,17 @@
   }
   db = loadDb();
   db.upgradeLogs = db.upgradeLogs || [];
-  const save = () => store.set(DB_KEY, JSON.stringify(db));
+  // Selama latihan (assets/js/tur.js) tidak ada yang ditulis ke penyimpanan browser.
+  const LATIHAN = !!window.DEMO_LATIHAN;
+  let latihan = false;
+  const save = () => { if (!latihan && !LATIHAN) store.set(DB_KEY, JSON.stringify(db)); };
   function resetDemo() {
     store.del(DB_KEY);
     db = clone(window.DEMO_SEED);
     save();
   }
 
-  let sessionUserId = parseInt(store.get(SESSION_KEY) || '0', 10) || null;
+  let sessionUserId = LATIHAN ? null : parseInt(store.get(SESSION_KEY) || '0', 10) || null;
   const currentUser = () => db.users.find((u) => u.id === sessionUserId) || null;
   const isAdmin = () => (currentUser() || {}).role === 'admin';
 
@@ -67,6 +71,9 @@
   const localDay = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
   const ICONS = {
+    help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    'arrow-up': '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
     chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/>',
     dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
     laptop: '<path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/>',
@@ -281,6 +288,7 @@
   const formData = (form) => Object.fromEntries(new FormData(form).entries());
 
   function downloadCsv(filename, rows) {
+    if (latihan || LATIHAN) { toast('Latihan: di aplikasi asli, berkasnya tersimpan.'); return; }
     const csv = rows.map((r) => r.map((c) => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
@@ -337,8 +345,6 @@
     e.preventDefault();
     go(a.getAttribute('href').slice(2));
   });
-  const uiState = { sidebarCollapsed: false };
-
   function render() {
     const app = $('#app');
     const u = currentUser();
@@ -347,11 +353,22 @@
     const nav = isAdmin() ? ADMIN_NAV : USER_NAV;
     let r = route();
     if (!nav.some((n) => n[0] === r)) { r = nav[0][0]; currentRoute = r; if (!ARTIFACT) history.replaceState(null, '', '#/' + r); }
+    // Tautan dari pencarian dan dashboard: #/tickets?q=..., #/assets?cat=...
+    const kueri = ARTIFACT ? null : new URLSearchParams(location.hash.split('?')[1] || '');
+    let tambah = false;
+    if (kueri && [...kueri].length) {
+      if (r === 'tickets') { ticketFilter.q = kueri.get('q') || ''; ticketFilter.tab = kueri.get('st') || 'all'; }
+      if (r === 'assets') { Object.assign(assetFilter, { q: kueri.get('q') || '', cat: kueri.get('cat') || '', dept: '', status: '', page: 1 }); tambah = kueri.has('tambah'); }
+      history.replaceState(null, '', '#/' + r);
+    }
     const page = PAGES[r];
     const title = (nav.find((n) => n[0] === r) || [])[2] || '';
     app.innerHTML = renderShell(nav, r, title, page.render());
     bindShell();
+    if (window.UX.gulirMenu) window.UX.gulirMenu();
     if (page.bind) page.bind();
+    if (tambah) assetForm(null);
+    if (window.DEMO && window.DEMO.usai) window.DEMO.usai();
   }
   window.addEventListener('hashchange', () => { if (ARTIFACT) return; currentRoute = hashRoute(); closeModal(); render(); });
 
@@ -361,79 +378,78 @@
     return `<div class="${size} ${textCls} flex items-center justify-center">${esc(initials)}</div>`;
   }
 
+  // Susunan menu berkelompok, sama dengan includes/ui_menu.php di aplikasi asli.
+  const GRUP_ADMIN = [['Dashboard', ['dashboard']], ['Tiket', ['tickets', 'request', 'chat']], ['Aset', ['assets', 'stock', 'mutations', 'damages', 'categories', 'spec', 'pcpw', 'audit']],
+    ['CCTV & jaringan', ['cctv', 'network', 'agent']], ['Kantor', ['phone-ext', 'my-asset', 'signature', 'nametag']], ['Sistem', ['users', 'settings']], ['Panduan', ['panduan']]];
+  const GRUP_USER = [['Aset Saya', ['my-asset']], ['Tiket IT', ['tickets', 'queue']], ['Pengajuan', ['request', 'chat']], ['Tugas saya', ['cctv']], ['Kantor', ['phone-ext', 'signature', 'nametag']], ['Panduan', ['panduan']]];
+  const LABEL = { assets: 'Semua aset' }, LABEL_USER = { tickets: 'Tiket saya' };
+  const BAWAH_ADMIN = [['dashboard', 'Dashboard'], ['tickets', 'Tiket'], ['assets', 'Aset'], ['cctv', 'CCTV']], BAWAH_USER = [['my-asset', 'Aset Saya'], ['tickets', 'Tiket IT'], ['queue', 'Antrian'], ['chat', 'Chat']];
+  const NAV_ICON = { nametag: 'idcard', spec: 'pc' };
+  ICONS.idcard = '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11" r="2.2"/><path d="M4.8 16.5a3.4 3.4 0 0 1 6.4 0M14 10h5M14 13.5h4"/>';
+  const navIcon = (n) => NAV_ICON[n[0]] || n[1];
+  function menuGrup(nav) {
+    const L = isAdmin() ? LABEL : { ...LABEL, ...LABEL_USER };
+    return (isAdmin() ? GRUP_ADMIN : GRUP_USER).map(([label, isi]) => ({ label, items: isi.map((r) => nav.find((n) => n[0] === r)).filter(Boolean).map((n) => ({ r: n[0], href: '#/' + n[0], ic: navIcon(n), label: L[n[0]] || n[2] })) })).filter((g) => g.items.length);
+  }
+  let warnaSkrg = store.get('ux_warna'); if (!['putih', 'navy', 'gelap'].includes(warnaSkrg)) warnaSkrg = 'navy';
+  document.documentElement.dataset.warna = warnaSkrg;
+
   function renderShell(nav, current, title, content) {
-    const u = currentUser();
-    const items = nav.map(([r, ic, label]) => {
-      const active = r === current;
-      return `<a href="#/${r}" class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${active ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-700/60 hover:text-white'}">
-        <span class="w-5 flex justify-center">${icon(ic, 'w-5 h-5')}</span><span class="sidebar-label flex-1">${esc(label)}</span></a>`;
-    }).join('');
+    const u = currentUser(), menu = menuGrup(nav), grup = menu.find((g) => g.items.some((m) => m.r === current)), bawah = isAdmin() ? BAWAH_ADMIN : BAWAH_USER;
+    window.UX = Object.assign(window.UX || {}, { en: false, admin: isAdmin(), aktif: current, cari: cariCepat, latihanSini: true,
+      menu: menu.map((g) => ({ label: g.label, items: g.items.map((m) => ({ href: m.href, icon: icon(m.ic, 'w-6 h-6'), label: m.label })) })),
+      ikon: { x: icon('x', 'w-5 h-5'), check: icon('check', 'w-4 h-4'), laptop: icon('laptop', 'w-5 h-5'), ticket: icon('ticket', 'w-5 h-5') } });
     return `
-<div class="flex h-screen overflow-hidden">
-  <div id="sidebarOverlay" class="fixed inset-0 bg-black/40 z-30 hidden lg:hidden"></div>
-  <aside id="sidebar" class="fixed lg:static z-40 h-full w-64 bg-slate-800 text-white flex flex-col transition-all duration-200 -translate-x-full lg:translate-x-0 ${uiState.sidebarCollapsed ? 'sidebar-collapsed' : ''}">
-    <div class="flex items-center justify-between px-4 h-16 border-b border-slate-700 shrink-0">
-      <div class="flex items-center gap-2 overflow-hidden">
-        ${logoHtml('w-8 h-8 rounded-lg', 'bg-brand-500 text-white font-bold text-sm')}
-        <span class="font-semibold sidebar-label text-sm leading-tight line-clamp-2">${esc(appName())}</span>
-      </div>
-      <button id="btnCloseSidebar" class="lg:hidden text-slate-300 hover:text-white">${icon('x', 'w-5 h-5')}</button>
-    </div>
-    <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-      ${items}
-      <div class="border-t border-slate-700 my-3"></div>
-      <a href="#" id="btnLogout" class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-red-300 hover:bg-red-500/20 hover:text-red-200">
-        <span class="w-5 flex justify-center">${icon('logout', 'w-5 h-5')}</span><span class="sidebar-label">Logout</span></a>
-    </nav>
-    <div class="px-4 py-3 border-t border-slate-700 text-xs text-slate-400 sidebar-label">
-      Masuk sebagai<br><span class="text-white font-medium">${esc(u.full_name)}</span> (${esc(u.role)})
-    </div>
-  </aside>
+<div class="flex h-screen overflow-hidden app-shell">
   <div class="flex-1 flex flex-col min-w-0">
-    <div class="bg-amber-400 text-amber-950 text-xs sm:text-sm px-4 py-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
-      <span><b>MODE DEMO</b> — data contoh, perubahan hanya tersimpan di browser Anda.</span>
-      <button id="btnResetDemo" class="underline font-semibold">Reset data demo</button>
-    </div>
-    <header class="h-16 bg-white border-b flex items-center justify-between px-4 shrink-0">
-      <div class="flex items-center gap-3 min-w-0">
-        <button id="btnHamburger" class="p-2 rounded-lg hover:bg-slate-100 text-slate-600" aria-label="Menu">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/></svg>
-        </button>
-        <h1 class="font-semibold text-lg text-slate-700 truncate">${esc(title)}</h1>
-      </div>
-      <div class="flex items-center gap-3 text-sm">
-        <button id="btnSwitchRole" class="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-full px-3 py-1">
-          ${icon('refresh', 'w-3.5 h-3.5')} Coba sebagai ${isAdmin() ? 'User' : 'Admin'}
-        </button>
+    ${latihan || LATIHAN ? '' : `<div class="ux-demo print:hidden"><span><b>Demo.</b> Data contoh, perubahan hanya tersimpan di browser Anda.</span>
+      <button id="btnSwitchRole">${icon('refresh', 'w-4 h-4')}Coba sebagai ${isAdmin() ? 'User' : 'Admin'}</button><button id="btnResetDemo">Reset data demo</button></div>`}
+    <header class="ux-head print:hidden">
+      <a href="#/${nav[0][0]}" class="ux-merek">${logoHtml('w-9 h-9 rounded-lg', 'bg-brand-500 text-white font-bold text-sm')}<span>${esc(appName())}</span></a>
+      <nav class="ux-grup" aria-label="Menu">${menu.map((g) => `<a href="${g.items[0].href}" data-grup="${g.items.map((m) => m.r).join(' ')}" ${g === grup ? 'aria-current="page"' : ''}>${esc(g.label)}</a>`).join('')}</nav>
+      <div class="ux-kanan">
+        ${isAdmin() ? `<button type="button" id="uxCari" data-ux="cari" class="ux-cari" title="Ctrl+K" aria-label="Cari aset, tiket atau menu">${icon('search', 'w-5 h-5')}<span>Cari (Ctrl+K)</span></button>` : ''}
+        <button type="button" id="uxBantuan" data-ux="bantuan" class="ux-ikon" title="Bantuan untuk halaman ini">${icon('help', 'w-5 h-5')}<span class="ux-lebar">Bantuan</span></button>
         <div class="relative" id="userMenuWrap">
-          <button type="button" id="btnUserMenu" aria-haspopup="true" aria-expanded="false" class="flex items-center gap-2 rounded-full pl-1 pr-2 py-1 hover:bg-slate-100 transition">
-            <span class="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-semibold">${esc(u.full_name[0].toUpperCase())}</span>
-            <span class="hidden md:inline text-slate-600 max-w-[12rem] truncate">${esc(u.full_name)}</span>
-            <svg id="userMenuChevron" class="w-4 h-4 text-slate-400 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <div id="userMenu" role="menu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-lg border border-slate-200 py-2 z-40">
+          <button type="button" id="btnUserMenu" aria-haspopup="true" aria-expanded="false" aria-label="Akun" class="ux-ikon">${icon('users', 'w-5 h-5')}<span class="ux-lebar max-w-[10rem] truncate">${esc(u.full_name)}</span></button>
+          <div id="userMenu" role="menu" class="hidden absolute right-0 mt-2 bg-white rounded-xl shadow-lg border border-slate-200 py-2 z-40">
             <div class="px-4 pb-2 mb-1 border-b border-slate-100">
               <p class="font-semibold text-slate-800 truncate">${esc(u.full_name)}</p>
               <p class="text-xs text-slate-500 truncate">${esc(u.username)} &middot; ${u.role === 'admin' ? 'Admin' : 'User'}</p>
               <dl class="mt-2 space-y-1 text-xs">${[['Jabatan', u.position], ['Departement', u.department], ['Email', u.email]].map(([k, v]) => `<div class="flex gap-2"><dt class="w-20 shrink-0 text-slate-400">${k}</dt><dd class="min-w-0 break-words font-medium text-slate-700">${esc(v || DASH)}</dd></div>`).join('')}</dl>
             </div>
-            <button type="button" id="btnChangePw" role="menuitem" class="w-full flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">${icon('lock')} Ganti Password</button>
-            <button type="button" id="btnSwitchRole2" class="sm:hidden w-full flex items-center gap-2 px-4 py-2 text-sm text-brand-700 hover:bg-brand-50">${icon('refresh')} Coba sebagai ${isAdmin() ? 'User' : 'Admin'}</button>
+            <div class="ux-pilih"><span>Warna</span>${[['putih', 'Putih'], ['navy', 'Navy'], ['gelap', 'Gelap']].map((w) => `<button type="button" data-ux="warna" data-v="${w[0]}" aria-pressed="${document.documentElement.dataset.warna === w[0]}">${w[1]}</button>`).join('')}</div>
+            <button type="button" id="btnChangePw" role="menuitem" class="w-full flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">${icon('lock')} Akun Saya</button>
+            <a href="#/panduan" role="menuitem" class="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">${icon('help')} Panduan</a>
             <button type="button" id="btnLogoutMenu" role="menuitem" class="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50">${icon('logout')} Logout</button>
           </div>
         </div>
       </div>
     </header>
-    <main class="flex-1 overflow-y-auto p-4 lg:p-6">${content}
-      <footer class="mt-10 pt-4 border-t border-slate-200 text-center text-xs text-slate-400">${esc(COPYRIGHT)}</footer>
+    ${grup && grup.items.length > 1 ? `<nav class="ux-sub print:hidden" aria-label="${esc(grup.label)}">${grup.items.map((m) => `<a href="${m.href}" ${m.r === current ? 'aria-current="page"' : ''}>${icon(m.ic, 'w-[18px] h-[18px]')}${esc(m.label)}</a>`).join('')}</nav>` : ''}
+    <nav id="bottomNav" class="ux-bawah print:hidden" aria-label="Menu">${bawah.map(([r, l]) => `<a href="#/${r}" ${r === current ? 'aria-current="page"' : ''}><span class="relative">${icon(navIcon(nav.find((n) => n[0] === r)), 'w-5 h-5')}</span>${l}</a>`).join('')}<button type="button" data-ux="menu" ${bawah.some((b) => b[0] === current) ? '' : 'aria-current="page"'}><span class="relative">${icon('grid', 'w-5 h-5')}</span>Menu</button></nav>
+    <main class="flex-1 overflow-y-auto overflow-x-hidden ux-main"><div class="ux-title"><h1 class="ux-h1">${esc(title)}</h1></div>${content}
+      <footer class="mt-8 pt-4 pb-2 text-center text-xs text-slate-400 print:hidden">${esc(COPYRIGHT)}</footer>
     </main>
   </div>
 </div>`;
   }
 
+  // Pencarian cepat (Ctrl+K): aset dan tiket.
+  function cariCepat(q) {
+    q = q.toLowerCase();
+    const ada = (l) => l.join(' ').toLowerCase().includes(q);
+    return {
+      aset: db.assets.filter((a) => ada([a.asset_number, a.device_name, a.ip_address, a.hostname, a.serial_number, ownersOf(a.id).map((u) => u.full_name).join(' ')])).slice(0, 6)
+        .map((a) => ({ href: '#/assets?q=' + encodeURIComponent(a.asset_number), judul: a.asset_number, ket: [a.device_name || a.category, ownersOf(a.id).map((u) => u.full_name).join(', ') || a.location, a.ip_address].filter(Boolean).join(', ') })),
+      tiket: [...db.tickets].reverse().filter((t) => ada([t.ticket_number, t.problem_detail, (userById(t.reported_by) || {}).full_name])).slice(0, 5)
+        .map((t) => ({ href: '#/tickets?q=' + encodeURIComponent(t.ticket_number), judul: t.problem_detail, ket: `${t.ticket_number}, ${(userById(t.reported_by) || {}).full_name || DASH}` })),
+    };
+  }
+
   function login(userId) {
     sessionUserId = userId;
-    store.set(SESSION_KEY, String(userId));
+    if (!latihan && !LATIHAN) store.set(SESSION_KEY, String(userId));
     go(userById(userId).role === 'admin' ? 'dashboard' : 'my-asset');
   }
   function logout() {
@@ -445,48 +461,38 @@
   }
 
   function bindShell() {
-    const sb = $('#sidebar');
-    const ov = $('#sidebarOverlay');
-    const closeMobile = () => { sb.classList.add('-translate-x-full'); ov.classList.add('hidden'); };
-    $('#btnHamburger').onclick = () => {
-      if (window.innerWidth < 1024) { sb.classList.remove('-translate-x-full'); ov.classList.remove('hidden'); }
-      else { uiState.sidebarCollapsed = !uiState.sidebarCollapsed; sb.classList.toggle('sidebar-collapsed', uiState.sidebarCollapsed); }
-    };
-    $('#btnCloseSidebar').onclick = closeMobile;
-    ov.onclick = closeMobile;
-    $$('#sidebar nav a[href^="#/"]').forEach((a) => a.addEventListener('click', closeMobile));
-    $('#btnLogout').onclick = async (e) => { e.preventDefault(); if (await ask('Yakin ingin keluar?', 'Logout')) logout(); };
-    $('#btnResetDemo').onclick = async () => {
+    const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+    on('#btnResetDemo', async () => {
       if (!(await ask('Kembalikan semua data demo ke kondisi awal? Perubahan Anda akan hilang.'))) return;
       const uid = sessionUserId;
       resetDemo();
       sessionUserId = userById(uid) ? uid : null;
       render();
       toast('Data demo sudah dikembalikan ke kondisi awal.');
-    };
-    $('#btnSwitchRole').onclick = () => login(isAdmin() ? db.users.find((u) => u.username === 'user').id : db.users.find((u) => u.username === 'admin').id);
-    // Menu akun (klik ikon user di pojok kanan atas): nama, role, Logout
+    });
+    on('#btnSwitchRole', () => loginAs(isAdmin() ? 'user' : 'admin'));
+    // Menu akun (klik ikon user di pojok kanan atas): profil, warna, Akun Saya, Panduan, Logout
     const um = $('#userMenu'), umBtn = $('#btnUserMenu'), umWrap = $('#userMenuWrap');
-    const setUm = (open) => { if (!um.isConnected) return; um.classList.toggle('hidden', !open); $('#userMenuChevron').classList.toggle('rotate-180', open); umBtn.setAttribute('aria-expanded', String(open)); };
+    const setUm = (open) => { if (!um.isConnected) return; um.classList.toggle('hidden', !open); umBtn.setAttribute('aria-expanded', String(open)); };
     umBtn.onclick = (e) => { e.stopPropagation(); setUm(um.classList.contains('hidden')); };
     document.onclick = (e) => { if (umWrap && umWrap.isConnected && !umWrap.contains(e.target)) setUm(false); };
-    $('#btnLogoutMenu').onclick = async () => { setUm(false); if (await ask('Yakin ingin keluar?', 'Logout')) logout(); };
-    $('#btnSwitchRole2').onclick = () => $('#btnSwitchRole').click();
-    $('#btnChangePw').onclick = () => { setUm(false); changePasswordModal(); };
+    on('#btnLogoutMenu', async () => { setUm(false); if (await ask('Yakin ingin keluar?', 'Logout')) logout(); });
+    on('#btnChangePw', () => { setUm(false); changePasswordModal(); });
   }
+  const loginAs = (nama) => login(db.users.find((u) => u.username === nama).id);
 
   // ------------------------------------------------------------------
   // Login
   // ------------------------------------------------------------------
   function renderLogin() {
     return `
-<div class="min-h-screen flex flex-col gap-6 items-center justify-center bg-gradient-to-br from-slate-100 to-blue-50 px-4 py-10">
-  <div class="w-full max-w-sm bg-white rounded-2xl shadow-lg p-8">
+<div class="ux-login min-h-screen flex flex-col gap-5 items-center justify-center px-4 py-8">
+  <div class="w-full max-w-sm bg-white p-7">
     <div class="text-center mb-6">
       <div class="flex justify-center">${logoHtml('w-14 h-14 rounded-2xl', 'bg-blue-600 text-white font-bold text-xl')}</div>
       <h1 class="mt-3 text-xl font-bold text-slate-800">${esc(appName())}</h1>
       <p class="text-sm text-slate-500">Inventaris Aset IT &amp; Ticketing</p>
-      <span class="inline-block mt-2 text-[11px] font-semibold tracking-wide bg-amber-100 text-amber-800 rounded-full px-2.5 py-0.5">VERSI DEMO</span>
+      <span class="inline-block mt-2 text-[11px] font-semibold text-slate-600 bg-slate-100 rounded px-2.5 py-0.5">Versi demo</span>
     </div>
     <div class="space-y-2 mb-5">
       <button data-quick="admin" class="w-full flex items-center gap-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50 px-4 py-3 text-left transition">
@@ -494,7 +500,7 @@
         <span><span class="block text-sm font-semibold text-slate-800">Masuk sebagai Admin</span><span class="block text-xs text-slate-500">Aset, ticketing, stok, CCTV, jaringan, ext telepon, audit</span></span>
       </button>
       <button data-quick="user" class="w-full flex items-center gap-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50 px-4 py-3 text-left transition">
-        <span class="w-9 h-9 rounded-full bg-green-100 text-green-700 flex items-center justify-center">${icon('monitor', 'w-5 h-5')}</span>
+        <span class="w-9 h-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center">${icon('monitor', 'w-5 h-5')}</span>
         <span><span class="block text-sm font-semibold text-slate-800">Masuk sebagai User</span><span class="block text-xs text-slate-500">Aset saya, tiket, checklist CCTV, ext telepon</span></span>
       </button>
     </div>
@@ -506,9 +512,9 @@
       <button class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg py-2.5 text-sm transition">Login</button>
     </form>
     <p class="mt-4 text-xs text-slate-400 text-center">Akun demo: <b>admin</b> / <b>admin123</b> · <b>user</b> / <b>user123</b></p>
-    ${ARTIFACT ? '' : '<p class="mt-3 text-xs text-center"><a href="unduh.html" class="font-medium text-blue-600 hover:underline">Unduh aplikasi ini (gratis, open source) →</a></p>'}
+    ${ARTIFACT ? '' : '<p class="mt-3 text-xs text-center"><a href="unduh.html" class="font-medium text-blue-600 hover:underline">Unduh aplikasi ini (gratis, open source) </a></p>'}
+    <p class="mt-4 text-xs text-slate-400 text-center">${esc(COPYRIGHT)}</p>
   </div>
-  <p class="text-xs text-slate-400 text-center">${esc(COPYRIGHT)}</p>
 </div>`;
   }
   function bindLogin() {
@@ -528,72 +534,31 @@
   // ------------------------------------------------------------------
   PAGES.dashboard = {
     render() {
-      const total = db.assets.length;
-      const queue = db.tickets.filter((t) => !isCancelled(t) && (t.status === 'Menunggu' || t.status === 'Proses')).length;
-      const fixedList = db.tickets.filter((t) => doneAt(t) && localDay(doneAt(t)) === todayStr());
-      const fixedToday = fixedList.length;
-      const low = db.stockCategories.map((c) => ({ ...c, stock: stockOf(c.id) })).filter((c) => c.stock <= c.min_stock);
-      const colors = ['#3b6ff2', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16'];
-      const breakdown = db.categories.map((c, i) => ({ name: c.name, total: db.assets.filter((a) => a.category === c.name).length, color: colors[i % colors.length] })).filter((b) => b.total);
-      let acc = 0;
-      const grad = breakdown.map((b) => { const s = acc; acc += (b.total / (total || 1)) * 100; return `${b.color} ${s}% ${acc}%`; }).join(', ');
-      const ups = upgradeAssets();
-      const recent = [...db.tickets].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6);
+      const total = db.assets.length, jam = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}.${pad(d.getMinutes())}`; }, tglKe = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+      const waktu = (iso) => (localDay(iso) === todayStr() ? jam(iso) : tglKe(new Date(iso)));
+      const lama = (ms) => { const m = Math.max(1, Math.round(ms / 6e4)), j = Math.floor(m / 60), h = Math.floor(j / 24); return h ? `${h} hari ${j % 24} jam` : j ? `${j} jam ${m % 60} menit` : `${m} menit`; };
+      const hidup = db.tickets.filter((t) => !isCancelled(t)), orang = (t) => userById(t.reported_by) || {}, KLS = { Menunggu: 'w', Proses: 'p', Selesai: 'd' };
+      const buka = hidup.filter((t) => t.status === 'Menunggu' || t.status === 'Proses').sort((a, b) => a.created_at.localeCompare(b.created_at)), tunggu = buka.filter((t) => t.status === 'Menunggu').length;
+      const selesai = hidup.filter((t) => doneAt(t)).sort((a, b) => doneAt(b).localeCompare(doneAt(a))), hariIni = selesai.filter((t) => localDay(doneAt(t)) === todayStr()).length;
+      const low = db.stockCategories.map((c) => ({ ...c, stock: stockOf(c.id) })).filter((c) => c.stock <= c.min_stock), ups = upgradeAssets(), mati = C().cams.filter((x) => !camOnline(x));
+      const hari = Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 29 + i); const k = localDay(d.toISOString()); return { d, n: hidup.filter((t) => localDay(t.created_at) === k).length }; });
+      const max = Math.max(1, ...hari.map((h) => h.n)), puncak = hari.findIndex((h) => h.n === max), awal = hari[0].d.getTime() - 432e5;
+      const dept = {}; hidup.filter((t) => new Date(t.created_at) >= awal).forEach((t) => { const d = orang(t).department || DASH; dept[d] = (dept[d] || 0) + 1; });
+      const dl = Object.entries(dept).sort((a, b) => b[1] - a[1]).slice(0, 6), jenis = db.categories.map((c) => [c.name, db.assets.filter((a) => a.category === c.name).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]), st = (k) => db.assets.filter((a) => a.status === k).length;
+      const cek = (tag, ic, judul, ket) => `<li><${tag}>${icon(ic, 'w-5 h-5')}<span><b>${judul}</b><small>${esc(ket)}</small></span></${tag.split(' ')[0]}></li>`;
 
       return `
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-  <button type="button" id="btnBreakdown" class="text-left bg-white rounded-xl shadow-sm p-5 border-l-4 border-blue-500 hover:bg-slate-50 transition">
-    <div class="flex items-center justify-between"><p class="text-sm text-slate-500">Total Aset</p><span class="text-xs text-slate-400">klik untuk rincian ▾</span></div>
-    <p class="text-3xl font-bold text-slate-800 mt-1">${total}</p>
-  </button>
-  <a href="#/tickets" class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-amber-500 hover:bg-slate-50">
-    <p class="text-sm text-slate-500">Antrian Tiket</p><p class="text-3xl font-bold text-slate-800 mt-1">${queue}</p>
-  </a>
-  <button type="button" id="btnFixed" class="text-left bg-white rounded-xl shadow-sm p-5 border-l-4 border-green-500 hover:bg-slate-50 transition">
-    <div class="flex items-center justify-between"><p class="text-sm text-slate-500">Perbaikan Selesai Hari Ini</p><span class="text-xs text-slate-400">klik untuk rincian ▾</span></div>
-    <p class="text-3xl font-bold text-slate-800 mt-1">${fixedToday}</p>
-  </button>
-</div>
-
-<div id="fixedPanel" class="hidden bg-white rounded-xl shadow-sm p-5 mb-4">
-  <h3 class="font-semibold text-slate-700 mb-1">Tiket yang diselesaikan hari ini</h3>
-  <p class="text-xs text-slate-400 mb-3">Dihitung dari tanggal tiket diselesaikan, bukan tanggal dibuat.</p>
-  ${fixedList.length ? `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-slate-500 border-b"><th class="py-2 pr-3">No. Tiket</th><th class="py-2 pr-3">Pelapor</th><th class="py-2 pr-3">Dibuat</th><th class="py-2 pr-3">Selesai</th></tr></thead>
-  <tbody>${fixedList.map((t) => `<tr class="border-b last:border-0"><td class="py-2 pr-3 font-medium whitespace-nowrap">${esc(t.ticket_number)}</td><td class="py-2 pr-3">${esc((userById(t.reported_by) || {}).full_name)}</td><td class="py-2 pr-3 text-slate-500 whitespace-nowrap">${fmtDateTime(t.created_at)}</td><td class="py-2 pr-3 text-green-700 whitespace-nowrap">${fmtDateTime(doneAt(t))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-sm text-slate-400">Belum ada tiket yang diselesaikan hari ini.</p>'}
-</div>
-
-<div id="breakdownPanel" class="hidden bg-white rounded-xl shadow-sm p-5 mb-4">
-  <h3 class="font-semibold text-slate-700 mb-3">Rincian per Jenis Aset</h3>
-  <div class="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-    <div class="relative shrink-0" style="width:170px;height:170px">
-      <div class="rounded-full w-full h-full" style="background:conic-gradient(${grad})"></div>
-      <div class="absolute inset-0 m-auto rounded-full bg-white flex flex-col items-center justify-center" style="width:100px;height:100px">
-        <span class="text-2xl font-bold text-slate-800">${total}</span><span class="text-[11px] text-slate-400">Total Aset</span>
-      </div>
-    </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
-      ${breakdown.map((b) => `<div class="flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
-        <span class="w-3 h-3 rounded-full shrink-0" style="background:${b.color}"></span>
-        <span class="text-sm text-slate-600 truncate flex-1">${esc(b.name)}</span>
-        <span class="text-sm font-semibold text-slate-800">${b.total}</span>
-        <span class="text-xs text-slate-400 w-12 text-right">${((b.total / total) * 100).toFixed(1)}%</span></div>`).join('')}
-    </div>
-  </div>
-</div>
-
-${low.length ? `<a href="#/stock" class="flex flex-wrap items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-5 py-3 mb-4 hover:bg-amber-100/60 transition">
-  <span class="w-9 h-9 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">${icon('package', 'w-5 h-5')}</span>
-  <div class="flex-1 min-w-0"><p class="font-semibold text-amber-800">${low.length} barang stok menipis</p>
-  <p class="text-xs text-amber-700 truncate">${esc(low.map((s) => `${s.name} (${s.stock} ${s.unit})`).join(', '))}</p></div>
-  <span class="text-xs font-medium text-amber-700">Buka Stok Barang →</span></a>` : ''}
-
-${ups.length ? `<div class="bg-red-50 border border-red-200 rounded-xl shadow-sm mb-6 overflow-hidden">
-  <button type="button" id="btnUpgrade" class="w-full text-left px-5 py-4 flex items-center gap-3 hover:bg-red-100/50">
-    <span class="w-9 h-9 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">${icon('alert', 'w-5 h-5')}</span>
-    <div class="flex-1"><p class="font-semibold text-red-700">${ups.length} aset perlu di-upgrade</p>
-    <p class="text-xs text-red-500">Dari histori tiket yang mengandung kata "harus upgrade". Klik untuk lihat.</p></div>
-  </button>
-  <div id="upgradePanel" class="hidden border-t border-red-200 bg-white overflow-x-auto">
+<div class="dh-atas"><div><h1 class="text-slate-800">${buka.length ? `${buka.length} tiket belum selesai` : 'Semua tiket sudah selesai'}</h1><p>${tunggu} menunggu, ${buka.length - tunggu} diproses. ${hariIni} selesai hari ini.</p></div>
+  <div class="dh-aksi"><a href="#/assets?tambah=1" class="ux-btn go">${icon('plus', 'w-5 h-5')}Tambah aset</a></div></div>
+<div class="dh"><div class="dh-kol">
+  <section class="dh-kotak dh-tiket o1" id="dhTiket">${buka.length ? `<ul>${buka.slice(0, 6).map((t) => `<li><a href="#/tickets?q=${encodeURIComponent(t.ticket_number)}"><span class="no">#${esc(t.ticket_number.split('-').pop())}, ${waktu(t.created_at)}</span><span class="isi"><b>${esc(t.problem_detail)}</b><small>${esc([orang(t).full_name, orang(t).department].filter(Boolean).join(', '))}</small></span><small class="aset">${esc((assetById(t.asset_id) || {}).asset_number || 'Tanpa aset')}</small><span class="dh-st ${KLS[t.status]}">${t.status}</span></a></li>`).join('')}</ul>${buka.length > 6 ? `<p class="dh-kosong"><a class="dh-link" href="#/tickets">Lihat semua ${buka.length} tiket</a></p>` : ''}` : '<p class="dh-kosong">Tidak ada tiket yang menunggu.</p>'}</section>
+  <section class="dh-kotak o3"><h2>${hari.reduce((a, h) => a + h.n, 0)} tiket masuk dalam 30 hari</h2><ol class="dh-batang" style="--max:${max}">${hari.map((h, i) => { const k = `${tglKe(h.d)}: ${h.n} tiket`; return `<li ${i % 7 === 6 ? `data-x="${tglKe(h.d)}"` : ''}>${h.n ? `<a href="#/tickets" title="${k}" aria-label="${k}" style="--n:${h.n}"><i></i>${i === puncak ? `<b>${h.n}</b>` : ''}</a>` : `<span title="${k}"></span>`}</li>`; }).join('')}</ol></section>
+  <section class="dh-kotak o4"><div class="dh-judul"><h2>Terakhir selesai</h2><a class="dh-link" href="#/tickets?st=Selesai">Semua tiket selesai</a></div><ul class="dh-selesai">${selesai.slice(0, 5).map((t) => `<li><a href="#/tickets?q=${encodeURIComponent(t.ticket_number)}"><span class="no">${waktu(doneAt(t))}</span><span class="isi"><b>${esc(t.problem_detail)}</b><small>${esc([orang(t).full_name, orang(t).department].filter(Boolean).join(', '))}</small></span><span class="lama">${lama(new Date(doneAt(t)) - new Date(t.created_at))}</span></a></li>`).join('')}</ul></section>
+</div><div class="dh-kol">
+  <aside class="dh-kotak dh-cek o2"><h2>Perlu dicek</h2><ul>${mati.length ? cek('a href="#/cctv" data-cctv-mon', 'camera', `${mati.length} CCTV mati`, mati.map((x) => x.name).join(', ')) : ''}${low.length ? cek('a href="#/stock"', 'package', `${low.length} stok perlu diisi`, low.map((x) => `${x.name} (${x.stock} ${x.unit})`).join(', ')) : ''}${ups.length ? cek('button type="button" id="btnUpgrade"', 'arrow-up', `${ups.length} aset perlu upgrade`, 'Klik untuk melihat daftarnya.') : ''}${mati.length + low.length + ups.length ? '' : '<li class="dh-kosong">Semua baik.</li>'}</ul></aside>
+  <section class="dh-kotak o5"><h2>Paling sering melapor</h2><p class="dh-ket">Tiket per departemen, 30 hari terakhir.</p><div class="dh-jenis satu">${dl.map(([d, n]) => `<a href="#/tickets?q=${encodeURIComponent(d)}" style="--w:${n / dl[0][1] * 100}%"><span>${esc(d)}</span><b>${n}</b><i></i></a>`).join('')}</div></section>
+</div></div>
+${ups.length ? `<section id="upgradePanel" class="hidden bg-white rounded-xl shadow-sm overflow-hidden mt-4"><h2 class="font-semibold text-slate-800 px-5 py-3">${ups.length} aset perlu di-upgrade</h2><div class="overflow-x-auto">
     <table class="w-full text-sm"><thead><tr class="text-left text-slate-500 border-b bg-slate-50">
       <th class="py-2 px-4">Aset</th><th class="py-2 px-4">Jenis</th><th class="py-2 px-4">Departement</th><th class="py-2 px-4">No. Tiket</th><th class="py-2 px-4">Catatan</th><th class="py-2 px-4">Tanggal</th><th class="py-2 px-4"></th></tr></thead>
     <tbody>${ups.map((u) => `<tr class="border-b last:border-0 hover:bg-slate-50">
@@ -604,26 +569,11 @@ ${ups.length ? `<div class="bg-red-50 border border-red-200 rounded-xl shadow-sm
       <td class="py-2 px-4 text-right"><div class="flex justify-end items-center gap-2">
         <button data-upgrade="${u.asset.id}:${u.ticket.id}" class="inline-flex items-center gap-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap">${icon('up', 'w-3.5 h-3.5')} Proses Upgrade</button>
         <button data-ack="${u.asset.id}:${u.ticket.id}" title="Tandai selesai tanpa mencatat apa yang di-upgrade" class="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap">${icon('check', 'w-3.5 h-3.5')} Tandai Selesai</button></div></td>
-    </tr>`).join('')}</tbody></table>
-  </div>
-</div>` : ''}
-
-<div class="bg-white rounded-xl shadow-sm p-5">
-  <h2 class="font-semibold text-slate-700 mb-3">Tiket Terbaru</h2>
-  <div class="overflow-x-auto"><table class="w-full text-sm">
-    <thead><tr class="text-left text-slate-500 border-b"><th class="py-2 pr-3">No. Tiket</th><th class="py-2 pr-3">Pelapor</th><th class="py-2 pr-3">Masalah</th><th class="py-2 pr-3">Status</th><th class="py-2 pr-3">Tanggal</th></tr></thead>
-    <tbody>${recent.map((t) => { const st = ticketStatus(t); return `<tr class="border-b last:border-0">
-      <td class="py-2 pr-3 font-medium whitespace-nowrap">${esc(t.ticket_number)}</td><td class="py-2 pr-3 whitespace-nowrap">${esc((userById(t.reported_by) || {}).full_name)}</td>
-      <td class="py-2 pr-3 max-w-xs truncate">${esc(t.problem_detail)}</td>
-      <td class="py-2 pr-3"><span class="px-2 py-0.5 rounded-full text-xs font-medium ${TICKET_BADGE[st]}">${st}</span></td>
-      <td class="py-2 pr-3 text-slate-500 whitespace-nowrap">${fmtDateTime(t.created_at)}</td></tr>`; }).join('')}</tbody>
-  </table></div>
-</div>`;
+    </tr>`).join('')}</tbody></table></div></section>` : ''}
+<section class="dh-kotak mt-4"><h2>${total} aset menurut jenis</h2><p class="dh-ket">${st('Digunakan')} digunakan, ${st('Stok')} stok, ${st('Tidak Digunakan')} tidak digunakan.</p><div class="dh-jenis">${jenis.map(([n, k]) => `<a href="#/assets?cat=${encodeURIComponent(n)}" style="--w:${k / jenis[0][1] * 100}%"><span>${esc(n)}</span><b>${k}</b><i></i></a>`).join('')}</div></section>`;
     },
     bind() {
-      $('#btnBreakdown').onclick = () => $('#breakdownPanel').classList.toggle('hidden');
-      $('#btnFixed').onclick = () => $('#fixedPanel').classList.toggle('hidden');
-      const bu = $('#btnUpgrade'); if (bu) bu.onclick = () => $('#upgradePanel').classList.toggle('hidden');
+      const bu = $('#btnUpgrade'); if (bu) bu.onclick = () => { const p = $('#upgradePanel'); p.classList.remove('hidden'); p.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
       $$('[data-upgrade]').forEach((b) => (b.onclick = () => { const [a, t] = b.dataset.upgrade.split(':').map(Number); upgradeForm(a, t); }));
       $$('[data-ack]').forEach((b) => (b.onclick = async () => {
         if (!(await ask('Tandai aset ini sudah selesai di-upgrade?'))) return;
@@ -1432,7 +1382,7 @@ ${ups.length ? `<div class="bg-red-50 border border-red-200 rounded-xl shadow-sm
     const counts = { all: all.length };
     ['Menunggu', 'Proses', 'Selesai', 'Dibatalkan'].forEach((s) => (counts[s] = all.filter((t) => ticketStatus(t) === s).length));
     const q = ticketFilter.q.toLowerCase();
-    const list = all.filter((t) => (ticketFilter.tab === 'all' || ticketStatus(t) === ticketFilter.tab) && (!q || [t.ticket_number, t.problem_detail, (userById(t.reported_by) || {}).full_name, (assetById(t.asset_id) || {}).asset_number].join(' ').toLowerCase().includes(q)));
+    const list = all.filter((t) => (ticketFilter.tab === 'all' || ticketStatus(t) === ticketFilter.tab) && (!q || [t.ticket_number, t.problem_detail, (userById(t.reported_by) || {}).full_name, (userById(t.reported_by) || {}).department, (assetById(t.asset_id) || {}).asset_number].join(' ').toLowerCase().includes(q)));
     const tabs = [['all', 'Semua'], ['Menunggu', 'Menunggu'], ['Proses', 'Proses'], ['Selesai', 'Selesai'], ['Dibatalkan', 'Dibatalkan']].map(([k, l]) =>
       `<button data-tab="${k}" class="px-3 py-1.5 rounded-lg text-sm font-medium ${ticketFilter.tab === k ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50 border'}">${l} <span class="opacity-70">${counts[k]}</span></button>`).join('');
     const rows = list.map((t) => {
@@ -1602,7 +1552,7 @@ ${ups.length ? `<div class="bg-red-50 border border-red-200 rounded-xl shadow-sm
         return `<div class="max-w-xl mx-auto bg-white rounded-xl shadow-sm p-8 text-center">
           <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-3">${icon('monitor', 'w-6 h-6')}</div>
           <p class="font-medium text-slate-700">Belum ada aset yang terdaftar atas nama Anda.</p>
-          <p class="text-sm text-slate-500 mt-1">${isAdmin() ? 'Klik "Coba sebagai User" di kanan atas untuk melihat tampilan Aset Saya milik user.' : 'Hubungi tim IT.'}</p></div>`;
+          <p class="text-sm text-slate-500 mt-1">${isAdmin() ? 'Klik "Coba sebagai User" di baris atas untuk melihat tampilan Aset Saya milik user.' : 'Hubungi tim IT.'}</p></div>`;
       }
       myAssetIdx = Math.min(myAssetIdx, list.length - 1);
       return `<div class="max-w-3xl mx-auto">
@@ -2770,13 +2720,6 @@ ${off ? `<div class="bg-slate-50 border border-slate-200 rounded-xl p-6 text-cen
     },
   };
 
-  // Banner kamera mati di Dashboard admin
-  const _dashRender = PAGES.dashboard.render;
-  PAGES.dashboard.render = function () {
-    const off = C().cams.filter((x) => !camOnline(x));
-    const banner = off.length ? `<a href="#/cctv" data-cctv-mon class="flex items-center gap-3 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 mb-4 hover:bg-red-100">${icon('camera', 'w-5 h-5')}<span class="text-sm"><b>${off.length} CCTV mati:</b> ${off.map((x) => esc(x.name)).join(', ')}</span><span class="ml-auto text-xs font-semibold whitespace-nowrap">Lihat Monitoring →</span></a>` : '';
-    return banner + _dashRender.call(this);
-  };
   document.addEventListener('click', (e) => { if (e.target.closest('[data-cctv-mon]')) cctvUi.tab = 'monitor'; }, true);
 
   // ------------------------------------------------------------------
@@ -3115,7 +3058,7 @@ ${isAdmin() ? `<td class="py-2 px-3 whitespace-nowrap text-right"><button data-e
             post({action: 'check', ids: part}).then(function (d) {
                 (d.results || []).forEach(function (r) { var a = byId[r.id]; if (a) { a.state = r.state; a.ms = r.ms; a.loss = r.loss; a.method = r.method; a.detail = r.detail; a.checked_at = r.checked_at; } });
             }).catch(function (e) { okAll = false; toast(T.failed + ': ' + e.message, true); }).then(function () {
-                i += part.length; document.getElementById('progBar').style.width = (i / ids.length * 100) + '%'; renderRows(); next();
+                i += part.length; var pb = document.getElementById('progBar'); if (!pb) return; pb.style.width = (i / ids.length * 100) + '%'; renderRows(); next();
             });
         })();
     }
@@ -3654,7 +3597,7 @@ ${isAdmin() ? `<td class="py-2 px-3 whitespace-nowrap text-right"><button data-e
             var to = Math.min(254, from + CH - 1);
             document.getElementById('sTxt').textContent = T.scanning + ' ' + pre + from + '–' + to;
             post({action: 'scan_chunk', subnet: net, from: from, to: to}).then(function (d) { if (d.found) Object.keys(d.found).forEach(function (ip) { found[ip] = d.found[ip]; }); })
-                .catch(function (e) { toast(T.failed + ': ' + e.message, true); }).then(function () { document.getElementById('sBar').style.width = (to / 254 * 100) + '%'; from = to + 1; next(); });
+                .catch(function (e) { toast(T.failed + ': ' + e.message, true); }).then(function () { var sb = document.getElementById('sBar'); if (!sb) return; sb.style.width = (to / 254 * 100) + '%'; from = to + 1; next(); });
         })();
     };
     function showScan(d, old) {
@@ -4134,7 +4077,7 @@ ${isAdmin() ? `<td class="py-2 px-3 whitespace-nowrap text-right"><button data-e
 
   // ---------- Nametag (karyawan) + Nametag Tamu ----------
   const ntUi = { tab: 'mine', nick: '', guests: 'Bapak Andi Wijaya ; Direktur, PT Contoh Sejahtera\nIbu Sari Lestari ; Manajer Pengadaan, CV Maju Bersama\nBapak Rudi Hartono ; Auditor Eksternal', paper: 'F4' };
-  const ntCard = (name, nick, role, dept) => `<svg viewBox="0 0 270 165" class="w-full rounded-lg shadow border border-slate-200" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ntg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><rect width="270" height="165" fill="url(#ntg)"/><rect x="0" y="118" width="270" height="47" fill="#fff"/><rect x="14" y="14" width="34" height="22" rx="4" fill="#fff" opacity=".9"/><text x="31" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a" font-family="Inter,Arial">IT</text><text x="14" y="78" font-size="${name.length > 22 ? 15 : 19}" font-weight="700" fill="#fff" font-family="Inter,Arial">${esc(name.toUpperCase())}${nick ? ' / ' + esc(nick.toUpperCase()) : ''}</text><text x="14" y="98" font-size="11" fill="#dbeafe" font-family="Inter,Arial">${esc(role)}</text><text x="14" y="140" font-size="10" fill="#475569" font-family="Inter,Arial">${esc(dept)}</text></svg>`;
+  const ntCard = (name, nick, role, dept) => `<svg viewBox="0 0 270 165" class="w-full rounded-lg shadow border border-slate-200" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ntg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F2A50"/><stop offset="1" stop-color="#1F5C9E"/></linearGradient></defs><rect width="270" height="165" fill="url(#ntg)"/><rect x="0" y="118" width="270" height="47" fill="#fff"/><rect x="14" y="14" width="34" height="22" rx="4" fill="#fff" opacity=".9"/><text x="31" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#0F2A50" font-family="Inter,Arial">IT</text><text x="14" y="78" font-size="${name.length > 22 ? 15 : 19}" font-weight="700" fill="#fff" font-family="Inter,Arial">${esc(name.toUpperCase())}${nick ? ' / ' + esc(nick.toUpperCase()) : ''}</text><text x="14" y="98" font-size="11" fill="#dbeafe" font-family="Inter,Arial">${esc(role)}</text><text x="14" y="140" font-size="10" fill="#475569" font-family="Inter,Arial">${esc(dept)}</text></svg>`;
   PAGES.nametag = {
     render() {
       const adm = isAdmin(), me = currentUser();
@@ -4307,5 +4250,29 @@ ${isAdmin() ? `<td class="py-2 px-3 whitespace-nowrap text-right"><button data-e
   };
 
   // ------------------------------------------------------------------
-  render();
+  // Panduan interaktif: isi di panduan.js, mesin dan langkah latihan di tur.js
+  // ------------------------------------------------------------------
+  ADMIN_NAV.push(['panduan', 'help', 'Panduan']);
+  USER_NAV.push(['panduan', 'help', 'Panduan']);
+  PAGES.panduan = { render: () => '<div id="panduan"></div>', bind: () => { if (window.Panduan) window.Panduan.pasang(document.getElementById('panduan')); } };
+  let simpanan = null;
+  window.DEMO = {
+    get db() { return db; }, go, render, toast, route, isAdmin, closeModal, doneAt, sesi: () => sessionUserId,
+    ui: { cctv: cctvUi, net: netUi },
+    masuk(nama) { sessionUserId = db.users.find((u) => u.username === nama).id; },
+    // Latihan memakai data contoh baru; data demo yang sedang dipakai disimpan dulu lalu dikembalikan utuh.
+    mulaiLatihan() { simpanan = simpanan || { db: JSON.stringify(db), uid: sessionUserId, rute: route() }; latihan = true; db = clone(window.DEMO_SEED); lengkapi(); bersihUi(); },
+    akhiriLatihan() { closeModal(); document.querySelectorAll('.fixed.z-\\[80\\]').forEach((e) => e.remove()); bersihUi(); if (!simpanan) return; db = JSON.parse(simpanan.db); sessionUserId = simpanan.uid; simpanan = null; latihan = false; },
+    potret: () => JSON.stringify(db),
+  };
+  function lengkapi() {
+    db.upgradeLogs = db.upgradeLogs || []; db.cctv = cctvSeed(); db.phoneExt = extSeed(); db.net = netSeed(); db.agent = agentSeed(); db.requests = reqSeed(); db.camMap = mapSeed();
+  }
+  function bersihUi() {
+    Object.assign(stockUi, { tab: 'recap' }); Object.assign(auditUi, { ds: 'assets', cols: {}, cats: [], depts: [], status: '' }); Object.assign(pcpwUi, { cats: ['Desktop PC', 'Laptop'], dept: '', sel: {} });
+    Object.assign(sigUi, { phone: '', name: null, dept: null, pos: null }); Object.assign(reqUi, { q: '', status: '', cat: '' }); reqUi.sel.clear(); Object.assign(mapUi, { edit: false, sel: 0 }); ntUi.tab = 'mine'; ntUi.nick = '';
+    Object.assign(assetFilter, { q: '', cat: '', dept: '', status: '', page: 1 }); Object.assign(ticketFilter, { q: '', tab: 'all' }); extUi.q = '';
+    Object.assign(cctvUi, { tab: isAdmin() ? 'monitor' : 'checklist' }); netUi.tab = 'check';
+  }
+  if (!LATIHAN) render();
 })();

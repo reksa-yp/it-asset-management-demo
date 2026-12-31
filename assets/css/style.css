@@ -98,3 +98,6 @@
     background: #fff; padding-bottom: 0.25rem;
     box-shadow: 0 -8px 12px -10px rgba(15, 23, 42, 0.25);
 }
+
+/* Demo: tabel aset tidak punya kolom centang */
+.asset-table-wrap .asset-col-no { left: 0; }
