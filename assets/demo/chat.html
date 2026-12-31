@@ -4,7 +4,7 @@
 /* Replika tampilan IT System (tema terang, seperti aplikasinya): sidebar gelap, daftar grup + ruang chat. */
 :root {
   --bg: #f1f5f9; --panel: #ffffff; --ink: #1e293b; --muted: #64748b; --line: #e2e8f0;
-  --brand: #274fe6; --brand-d: #1f3dd1; --brand-50: #eef4ff; --brand-100: #dbe7fe;
+  --brand: #16396B; --brand-d: #0F2A50; --brand-50: #EEF4FB; --brand-100: #D7E6F6;
   --side: #1e293b; --side-ink: #cbd5e1; --mine: #dbe7fe; --theirs: #ffffff;
   --ok: #15803d; --ok-bg: #dcfce7; --warn: #b45309; --warn-bg: #fef3c7; --bad: #b91c1c; --bad-bg: #fee2e2;
   --demo: #1d4ed8; --demo-bg: #eff6ff; --mention: #fef08a;
@@ -74,7 +74,7 @@ button { cursor: pointer; }
 .m .from { font-size: 12px; font-weight: 700; margin-bottom: 1px; padding-right: 22px; }
 .m .foot { display: flex; gap: 6px; justify-content: flex-end; align-items: center; font-size: 10.5px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .m .readbtn { border: 0; background: none; padding: 0; font-size: 10.5px; color: var(--muted); }
-.m .readbtn.all { color: #2563eb; }
+.m .readbtn.all { color: #1F5C9E; }
 .m img { display: block; border-radius: 8px; margin: 4px 0 2px; max-height: 240px; width: auto; cursor: zoom-in; }
 .m .size { font-size: 10.5px; color: var(--muted); }
 .m .del { font-style: italic; color: var(--muted); }
@@ -296,7 +296,7 @@ body.embed .app { grid-template-columns: 290px 1fr; border-radius: 0; min-height
     { type: 'aset', ref: 'DG/SW/002', title: 'Switch Office Lt.2 (TP-Link TL-SG1016D)', sub: 'Office Lt.2 · 16 port · 5 terpakai' },
     { type: 'aset', ref: 'DG/CCTV/016', title: 'D16 Belakang Washing', sub: 'Pagar Washing · NVR-02 ch 16' }
   ];
-  var COLORS = ['#274fe6', '#0f766e', '#b45309', '#7c3aed', '#be123c', '#0369a1', '#4d7c0f'];
+  var COLORS = ['#16396B', '#0f766e', '#b45309', '#7c3aed', '#be123c', '#0369a1', '#4d7c0f'];
   var byUser = {}; USERS.forEach(function (u) { byUser[u.id] = u; }); byUser[0] = BOT;
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
