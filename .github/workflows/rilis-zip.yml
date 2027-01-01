@@ -23,5 +23,5 @@ jobs:
           cp download/pinait.zip asker-it-asset.zip
           gh release create "$TAG" download/pinait.zip asker-it-asset.zip \
             --title "PinaIT — $(TZ=Asia/Jakarta date +'%d-%m-%Y %H:%M')" \
-            --notes "Versi terbaru PinaIT (PHP + MySQL, siap dipasang di XAMPP atau hosting). Cara pasang: lihat PANDUAN_INSTALASI.md di dalam ZIP. Daftar fitur: https://reksa-yp.github.io/it-asset-management-demo/unduh.html" \
+            --notes "Versi terbaru PinaIT (PHP + MySQL, siap dipasang di XAMPP atau hosting). Cara pasang: lihat PANDUAN_INSTALASI.md di dalam ZIP. Daftar fitur: https://pinait.hdt-bersama.web.id/unduh.html" \
             --latest
