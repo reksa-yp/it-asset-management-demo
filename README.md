@@ -1,11 +1,15 @@
-# IT Asset Management
+<img src="assets/img/pinait-logo.svg" alt="PinaIT" width="160">
+
+# PinaIT: IT Asset Management
+
+Sebelumnya bernama ASKER IT Asset.
 
 **Aplikasi web inventaris aset IT, ticketing helpdesk, dan stok barang untuk tim IT perusahaan.**
 
 🔗 **Live demo:** <https://reksa-yp.github.io/it-asset-management-demo/>
 
 ⬇️ **Unduh aplikasi (open source, lisensi MIT):** <https://reksa-yp.github.io/it-asset-management-demo/unduh.html>
-— atau langsung file ZIP-nya: [`asker-it-asset.zip`](https://github.com/reksa-yp/it-asset-management-demo/releases/latest/download/asker-it-asset.zip) (versi terbaru dari halaman [Releases](https://github.com/reksa-yp/it-asset-management-demo/releases)) (PHP + MySQL, siap dipasang di XAMPP atau hosting seperti Hostinger/cPanel).
+— atau langsung file ZIP-nya: [`pinait.zip`](https://github.com/reksa-yp/it-asset-management-demo/releases/latest/download/pinait.zip) (versi terbaru dari halaman [Releases](https://github.com/reksa-yp/it-asset-management-demo/releases)) (PHP + MySQL, siap dipasang di XAMPP atau hosting seperti Hostinger/cPanel).
 
 📘 **Panduan penggunaan (PDF, 47 halaman):** [`download/Panduan-Penggunaan-ASKER-IT-Asset.pdf`](download/Panduan-Penggunaan-ASKER-IT-Asset.pdf) — fungsi setiap menu dan cara menggunakannya. File ini juga ada di dalam ZIP. Gambar di PDF masih memakai tampilan lama; panduan terbaru ada di menu **Panduan** di dalam aplikasi.
 
@@ -89,17 +93,17 @@ memudahkan berpindah peran — misalnya buat tiket sebagai User, lalu proses tik
 
 Satu ZIP untuk semua server. Di langkah pertama installer pilih **sistem operasi** (Windows / Linux), **jenis server** (server lokal, VPS, atau shared hosting), dan **database** (MySQL / MariaDB); petunjuk database, pengaturan awal, dan langkah lanjutan menyesuaikan pilihan itu. Untuk server lokal & VPS installer juga bisa membuatkan user database khusus aplikasi. Langkah per jenis server: [halaman unduh](https://reksa-yp.github.io/it-asset-management-demo/unduh.html) atau `PANDUAN_INSTALASI.md` di dalam ZIP.
 
-**Di komputer/server lokal (XAMPP):** ekstrak ZIP ke `C:\xampp\htdocs\asker-it-asset`, jalankan Apache & MySQL,
-buka `http://localhost/asker-it-asset/`, isi formulir instalasi, lalu hapus `install.php`.
+**Di komputer/server lokal (XAMPP):** ekstrak ZIP ke `C:\xampp\htdocs\pinait`, jalankan Apache & MySQL,
+buka `http://localhost/pinait/`, isi formulir instalasi, lalu hapus `install.php`.
 
 **Langsung di hosting (Hostinger, cPanel, dan sejenisnya):**
 
 1. Di panel hosting, pilih **PHP 8.1+** dan aktifkan ekstensi `pdo_mysql`, `mbstring`, `gd`, `zip`, `curl`.
 2. **Buat database dulu** (Hostinger: Databases → Management; cPanel: *MySQL Database Wizard*, centang ALL PRIVILEGES).
    Catat nama database, user, dan password. Biasanya ada awalan, misalnya `u123456789_aset`.
-3. File Manager → `public_html` → upload `asker-it-asset.zip` → **Extract**.
-   Untuk dipasang di domain utama atau subdomain, pindahkan *isi* folder `asker-it-asset` ke root domain itu.
-4. Buka `https://domainanda.com/asker-it-asset/`, lalu isi host `localhost`, nama database dan user **lengkap dengan awalannya**,
+3. File Manager → `public_html` → upload `pinait.zip` → **Extract**.
+   Untuk dipasang di domain utama atau subdomain, pindahkan *isi* folder `pinait` ke root domain itu.
+4. Buka `https://domainanda.com/pinait/`, lalu isi host `localhost`, nama database dan user **lengkap dengan awalannya**,
    dan akun admin pertama → **Instal sekarang**. Jika ada folder yang belum bisa ditulis, set `config/`, `includes/data/`, `assets/uploads/` ke `755`.
 5. Hapus `install.php` dan aktifkan SSL/HTTPS (dibutuhkan juga untuk scan QR dengan kamera HP).
 

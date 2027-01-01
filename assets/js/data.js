@@ -273,7 +273,7 @@
 
   window.DEMO_SEED = {
     version: 6,
-    settings: { app_name: 'IT Asset Management', asset_prefix: 'AST',
+    settings: { app_name: 'PinaIT', asset_prefix: 'AST',
       signature: { company: 'PT Nusa Teknologi', t1: '+62 21 5550 1234', t2: '+62 21 5550 5678', addr1: 'Jl. Industri Raya No. 12, Kawasan Industri', addr2: 'Kab. Bekasi, Jawa Barat-Indonesia', logo: '' } },
     mutations,
     damages,
