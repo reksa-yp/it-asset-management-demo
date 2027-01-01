@@ -138,7 +138,10 @@
   const ticketStatus = (t) => (isCancelled(t) ? 'Dibatalkan' : t.status);
   const workOf = (ticketId) => db.workDetails.find((w) => w.ticket_id === ticketId) || null;
   const prefix = () => db.settings.asset_prefix || 'AST';
-  const appName = () => db.settings.app_name || 'IT Asset Management';
+  // 'IT Asset Management' = nama bawaan lama yang mungkin masih tersimpan di browser pengunjung.
+  const appName = () => { const n = db.settings.app_name; return !n || n === 'IT Asset Management' ? 'PinaIT' : n; };
+  const merekBawaan = () => !db.settings.logo && appName() === 'PinaIT';
+  const IMG = (window.DEMO_LATIHAN ? '../' : '') + 'assets/img/';
 
   function deptAbbr(dept) {
     dept = String(dept || '').trim();
@@ -374,6 +377,7 @@
 
   function logoHtml(size, textCls) {
     if (db.settings.logo) return `<img src="${esc(db.settings.logo)}" class="${size} object-contain bg-white p-0.5" alt="">`;
+    if (merekBawaan()) return `<img src="${IMG}pinait-ikon.svg" class="${size} object-contain shrink-0" alt="">`;
     const initials = appName().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'IT';
     return `<div class="${size} ${textCls} flex items-center justify-center">${esc(initials)}</div>`;
   }
@@ -489,8 +493,8 @@
 <div class="ux-login min-h-screen flex flex-col gap-5 items-center justify-center px-4 py-8">
   <div class="w-full max-w-sm bg-white p-7">
     <div class="text-center mb-6">
-      <div class="flex justify-center">${logoHtml('w-14 h-14 rounded-2xl', 'bg-blue-600 text-white font-bold text-xl')}</div>
-      <h1 class="mt-3 text-xl font-bold text-slate-800">${esc(appName())}</h1>
+      ${merekBawaan() ? `<h1 class="flex justify-center mb-3"><img src="${IMG}pinait-logo.svg" alt="PinaIT, IT Asset Management" width="150" height="150"></h1>` : `<div class="flex justify-center">${logoHtml('w-14 h-14 rounded-2xl', 'bg-blue-600 text-white font-bold text-xl')}</div>
+      <h1 class="mt-3 text-xl font-bold text-slate-800">${esc(appName())}</h1>`}
       <p class="text-sm text-slate-500">Inventaris Aset IT &amp; Ticketing</p>
       <span class="inline-block mt-2 text-[11px] font-semibold text-slate-600 bg-slate-100 rounded px-2.5 py-0.5">Versi demo</span>
     </div>
@@ -1793,7 +1797,7 @@ ${ups.length ? `<section id="upgradePanel" class="hidden bg-white rounded-xl sha
 </form></div>`;
     },
     bind() {
-      $('#setName').oninput = (e) => ($('#pvName').textContent = e.target.value.trim() || 'IT Asset Management');
+      $('#setName').oninput = (e) => ($('#pvName').textContent = e.target.value.trim() || 'PinaIT');
       $('#btnFullReset').onclick = () => $('#btnResetDemo').click();
       $('#setForm').onsubmit = (e) => {
         e.preventDefault();
