@@ -6,9 +6,9 @@ Sebelumnya bernama ASKER IT Asset.
 
 **Aplikasi web inventaris aset IT, ticketing helpdesk, dan stok barang untuk tim IT perusahaan.**
 
-🔗 **Live demo:** <https://reksa-yp.github.io/it-asset-management-demo/>
+🔗 **Live demo:** <https://pinait.hdt-bersama.web.id/>
 
-⬇️ **Unduh aplikasi (open source, lisensi MIT):** <https://reksa-yp.github.io/it-asset-management-demo/unduh.html>
+⬇️ **Unduh aplikasi (open source, lisensi MIT):** <https://pinait.hdt-bersama.web.id/unduh.html>
 — atau langsung file ZIP-nya: [`pinait.zip`](https://github.com/reksa-yp/it-asset-management-demo/releases/latest/download/pinait.zip) (versi terbaru dari halaman [Releases](https://github.com/reksa-yp/it-asset-management-demo/releases)) (PHP + MySQL, siap dipasang di XAMPP atau hosting seperti Hostinger/cPanel).
 
 📘 **Panduan penggunaan (PDF, 47 halaman):** [`download/Panduan-Penggunaan-ASKER-IT-Asset.pdf`](download/Panduan-Penggunaan-ASKER-IT-Asset.pdf) — fungsi setiap menu dan cara menggunakannya. File ini juga ada di dalam ZIP. Gambar di PDF masih memakai tampilan lama; panduan terbaru ada di menu **Panduan** di dalam aplikasi.
@@ -91,7 +91,7 @@ memudahkan berpindah peran — misalnya buat tiket sebagai User, lalu proses tik
 
 ## Cara Memasang
 
-Satu ZIP untuk semua server. Di langkah pertama installer pilih **sistem operasi** (Windows / Linux), **jenis server** (server lokal, VPS, atau shared hosting), dan **database** (MySQL / MariaDB); petunjuk database, pengaturan awal, dan langkah lanjutan menyesuaikan pilihan itu. Untuk server lokal & VPS installer juga bisa membuatkan user database khusus aplikasi. Langkah per jenis server: [halaman unduh](https://reksa-yp.github.io/it-asset-management-demo/unduh.html) atau `PANDUAN_INSTALASI.md` di dalam ZIP.
+Satu ZIP untuk semua server. Di langkah pertama installer pilih **sistem operasi** (Windows / Linux), **jenis server** (server lokal, VPS, atau shared hosting), dan **database** (MySQL / MariaDB); petunjuk database, pengaturan awal, dan langkah lanjutan menyesuaikan pilihan itu. Untuk server lokal & VPS installer juga bisa membuatkan user database khusus aplikasi. Langkah per jenis server: [halaman unduh](https://pinait.hdt-bersama.web.id/unduh.html) atau `PANDUAN_INSTALASI.md` di dalam ZIP.
 
 **Di komputer/server lokal (XAMPP):** ekstrak ZIP ke `C:\xampp\htdocs\pinait`, jalankan Apache & MySQL,
 buka `http://localhost/pinait/`, isi formulir instalasi, lalu hapus `install.php`.
